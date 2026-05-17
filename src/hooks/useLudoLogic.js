@@ -1,15 +1,15 @@
-import { useState, useCallback, useEffect } from 'react';
-import { PLAYERS, START_POSITIONS, SAFE_ZONES } from '../constants/gameConfig';
+import { useState, useCallback, useEffect } from "react";
+import { PLAYERS, START_POSITIONS, SAFE_ZONES } from "../constants/gameConfig";
 
 const generateInitialTokens = () => {
   const tokens = [];
-  PLAYERS.forEach(color => {
+  PLAYERS.forEach((color) => {
     for (let i = 0; i < 4; i++) {
       tokens.push({
         id: `${color}-${i}`,
         color,
-        status: 'home', // 'home', 'active', 'homePath', 'finished'
-        position: -1,   // steps taken on board (0-50), or homePath index (0-4)
+        status: "home", // 'home', 'active', 'homePath', 'finished'
+        position: -1, // steps taken on board (0-50), or homePath index (0-4)
       });
     }
   });
@@ -35,37 +35,39 @@ export const useLudoLogic = () => {
   // Helper: check which tokens can currently be moved
   const getMovableTokens = useCallback(() => {
     if (!diceRolled || !diceValue) return [];
-    
-    return tokens.filter(t => {
-      if (t.color !== currentPlayer) return false;
-      
-      if (t.status === 'home') {
-        return diceValue === 6; // Needs a 6 to come out
-      }
-      
-      if (t.status === 'active') {
-        return t.position + diceValue <= 56; // Max 50 (track) + 5 (homePath) + 1 (finish)
-      }
-      
-      if (t.status === 'homePath') {
-        return t.position + diceValue <= 5; // Must reach exactly 5 to finish
-      }
-      
-      return false;
-    }).map(t => t.id);
+
+    return tokens
+      .filter((t) => {
+        if (t.color !== currentPlayer) return false;
+
+        if (t.status === "home") {
+          return diceValue === 6; // Needs a 6 to come out
+        }
+
+        if (t.status === "active") {
+          return t.position + diceValue <= 56; // Max 50 (track) + 5 (homePath) + 1 (finish)
+        }
+
+        if (t.status === "homePath") {
+          return t.position + diceValue <= 5; // Must reach exactly 5 to finish
+        }
+
+        return false;
+      })
+      .map((t) => t.id);
   }, [tokens, currentPlayer, diceRolled, diceValue]);
 
   // Pass turn to the next player
   const passTurn = useCallback(() => {
     setDiceValue(null);
     setDiceRolled(false);
-    setCurrentPlayerIndex(prev => (prev + 1) % 4);
+    setCurrentPlayerIndex((prev) => (prev + 1) % 4);
   }, []);
 
   // Handle dice roll
   const rollDice = () => {
     if (diceRolled || winner) return;
-    
+
     const value = Math.floor(Math.random() * 6) + 1;
     setDiceValue(value);
     setDiceRolled(true);
@@ -84,9 +86,12 @@ export const useLudoLogic = () => {
 
   // Handle checking for winner
   useEffect(() => {
-    const isWinner = PLAYERS.find(color => 
-      tokens.filter(t => t.color === color && t.status === 'finished').length === 4
+    const isWinner = PLAYERS.find(
+      (color) =>
+        tokens.filter((t) => t.color === color && t.status === "finished")
+          .length === 4,
     );
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (isWinner) setWinner(isWinner);
   }, [tokens]);
 
@@ -98,38 +103,38 @@ export const useLudoLogic = () => {
 
     // Immediately consume the dice to prevent double-clicks
     const currentDiceValue = diceValue;
-    setDiceRolled(false); 
+    setDiceRolled(false);
     setDiceValue(null);
 
     let extraTurn = currentDiceValue === 6;
     let captured = false;
 
     let newTokens = [...tokens];
-    const tokenIndex = newTokens.findIndex(t => t.id === tokenId);
+    const tokenIndex = newTokens.findIndex((t) => t.id === tokenId);
     const token = { ...newTokens[tokenIndex] };
-    
+
     // 1. Calculate new position
-    if (token.status === 'home') {
-      token.status = 'active';
+    if (token.status === "home") {
+      token.status = "active";
       token.position = 0; // Starts at 0 steps
-    } else if (token.status === 'active') {
+    } else if (token.status === "active") {
       const newSteps = token.position + currentDiceValue;
       if (newSteps > 50) {
         const homePathSteps = newSteps - 51;
         if (homePathSteps === 5) {
-          token.status = 'finished';
+          token.status = "finished";
           extraTurn = true; // Extra turn for finishing
         } else {
-          token.status = 'homePath';
+          token.status = "homePath";
           token.position = homePathSteps;
         }
       } else {
         token.position = newSteps;
       }
-    } else if (token.status === 'homePath') {
+    } else if (token.status === "homePath") {
       const newSteps = token.position + currentDiceValue;
       if (newSteps === 5) {
-        token.status = 'finished';
+        token.status = "finished";
         extraTurn = true;
       } else {
         token.position = newSteps;
@@ -137,17 +142,17 @@ export const useLudoLogic = () => {
     }
 
     // 2. Collision Detection
-    if (token.status === 'active') {
+    if (token.status === "active") {
       const globalPos = getGlobalPosition(token.color, token.position);
-      
+
       // If it's not a safe zone, check for opponents
       if (!SAFE_ZONES.includes(globalPos)) {
-        newTokens = newTokens.map(t => {
-          if (t.color !== token.color && t.status === 'active') {
+        newTokens = newTokens.map((t) => {
+          if (t.color !== token.color && t.status === "active") {
             const tGlobalPos = getGlobalPosition(t.color, t.position);
             if (tGlobalPos === globalPos) {
               captured = true;
-              return { ...t, status: 'home', position: -1 }; // Send to home
+              return { ...t, status: "home", position: -1 }; // Send to home
             }
           }
           return t;
@@ -164,7 +169,7 @@ export const useLudoLogic = () => {
     // 3. Resolve turn state after animation
     setTimeout(() => {
       if (!extraTurn) {
-        setCurrentPlayerIndex(prev => (prev + 1) % 4);
+        setCurrentPlayerIndex((prev) => (prev + 1) % 4);
       }
     }, 500);
   };
@@ -178,6 +183,6 @@ export const useLudoLogic = () => {
     rollDice,
     moveToken,
     movableTokens: getMovableTokens(),
-    getGlobalPosition
+    getGlobalPosition,
   };
 };
